@@ -228,6 +228,7 @@ python -m experiments.embodied_open_rl_v4.audit \
 
 ### 详细报告与目录索引
 
+- [组会研究总览与逐场纪要](docs/RESEARCH_SUMMARY.md)
 - **完整研究报告**：
   - [一个多月研究思路与完整实证报告（2026-10-15 至 2026-11-20）](artifacts/model-studies/2026-11-20/monthly-research-report/RESEARCH_REPORT_2026-10-15_to_2026-11-20.md)
   - [`v4` 完整实验报告与逐种子明细](artifacts/model-studies/2026-11-18/embodied-open-rl-v4/REPORT.md)（另有 [`v1`](artifacts/model-studies/2026-11-17/embodied-open-rl/REPORT.md)、[`v2`](artifacts/model-studies/2026-11-17/embodied-open-rl-v2/REPORT.md)、[`v3`](artifacts/model-studies/2026-11-18/embodied-open-rl-v3/REPORT.md)）
