@@ -1,0 +1,11 @@
+topic,control,pairs,accurate,both,unchanged
+inventory,additive,192,118,0,45
+inventory,dedicated,192,84,67,76
+inventory,natural,32,24,24,8
+inventory,prompted,192,120,8,40
+inventory,single,128,57,54,43
+status,additive,192,167,1,12
+status,dedicated,192,180,168,2
+status,natural,32,24,24,0
+status,prompted,192,120,0,48
+status,single,128,118,117,0

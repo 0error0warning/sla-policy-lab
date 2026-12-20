@@ -1,0 +1,16 @@
+mode,method,age,size
+dedicated,direct,0,1024
+dedicated,direct,22,1024
+dedicated,direct,40,1024
+dedicated,direct,60,1024
+dedicated,direct,80,1018
+dedicated,no_body,0,1024
+dedicated,no_body,22,1024
+dedicated,no_body,40,1024
+dedicated,no_body,60,1024
+dedicated,no_body,80,727
+dedicated,process,0,1024
+dedicated,process,22,1024
+dedicated,process,40,1024
+dedicated,process,60,1024
+dedicated,process,80,1014
