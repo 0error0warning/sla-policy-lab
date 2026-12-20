@@ -24,7 +24,11 @@ class Brain:
         last = self.last[partner] if arm != "no_memory" else None
         history = (bank["cases"][partner][last[0]]["history"][last[1]][last[2]]
                    if last else np.zeros(len(entry["current"])))
-        context = np.r_[bank["social"][partner], entry["current"], history]
+        return self.score(partner, health, arm, bank["social"][partner], entry["current"], history)
+
+    def score(self, partner, health, arm, social, current, history):
+        """Score only the visible cues, including in live, uncached interactions."""
+        context = np.r_[social, current, history]
         body = 0.0 if arm == "no_body" else health / 50 - 1
         counts = self.counts[partner]
         visits = counts.sum(axis=1)

@@ -1,3 +1,5 @@
+import csv
+import gzip
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -8,7 +10,25 @@ import numpy as np
 from experiments.brainstem.brain import Brain, life, probe
 from experiments.brainstem.diagnose import best_action
 from experiments.brainstem.run import replay, run, write_json
+from experiments.brainstem.transfer.design import N, PAIRS, event_code, questions
+from experiments.brainstem.transfer.policy import Cue, Feedback, Learner, Memory, Ridge
+from experiments.brainstem.transfer.simulate import record
+from experiments.brainstem.transfer.trial import Bank, autonomous
 from experiments.brainstem.world import ACTIONS, SPEECH, listen, settle
+
+
+def transfer_cases():
+    cases = list(questions())
+    for case in cases:
+        person = case["person"]
+        report = case["code"] + " 通过。"
+        texts = [report + "".join(SPEECH[part][0] for part in name.split("+"))
+                 for name in ACTIONS[2:]]
+        texts = ["", report, *texts[:4], *([report] * len(PAIRS)), *texts[4:]]
+        case.update(social=[person, 1 - person], current=[case["tone"], 0.2],
+                    texts=texts, readings=[event_code(a) for a in (*ACTIONS, *PAIRS)],
+                    history=[[[person, i] for i in range(3)] for _ in texts])
+    return cases
 
 
 def fixture():
@@ -92,3 +112,88 @@ class BrainstemTest(unittest.TestCase):
             write_json(path, data)
             with self.assertRaisesRegex(ValueError, "Trace mismatch"):
                 replay(output)
+
+
+class TransferTest(unittest.TestCase):
+    def test_online_fit_equals_batch_ridge_with_prior(self):
+        rng = np.random.default_rng(73)
+        x, y = rng.normal(size=(30, 6)), rng.normal(size=30)
+        ridge = Ridge(6)
+        prior = ridge.weights.copy()
+        for row, target in zip(x, y):
+            ridge.update(row, target)
+        expected = np.linalg.solve(x.T @ x + np.eye(6), x.T @ y + prior)
+        np.testing.assert_allclose(ridge.weights, expected, atol=1e-12)
+
+    def test_reading_and_timing_do_not_rewrite_personal_history(self):
+        memory = Memory(2)
+        for method in ("direct", "process", "content", "timing", "flat"):
+            np.testing.assert_array_equal(memory.predict(0, method)[0], [0] + [0.5] * (N - 1))
+        ack, pair = ACTIONS.index("ack"), ACTIONS.index("protect+ack")
+        # Intended a pair, but the visible text only expressed acknowledgement.
+        memory.record(0, pair, Feedback(1, event_code("ack"), "我认可", -0.2, np.ones(2)))
+        self.assertEqual(memory.contents[0, event_code("protect+ack")].sum(), 0)
+        self.assertEqual(memory.contents[0, event_code("ack"), 1], 1)
+        self.assertEqual(memory.contents[1].sum(), 0)
+        self.assertEqual(memory.predict(0, "direct")[0][ack], 0.5)
+        self.assertLess(memory.predict(0, "content")[0][ack], 0.5)
+        self.assertEqual(memory.predict(0, "timing")[0][pair], (1 + 4 / 3) / 3 * 0.5)
+        memory.replace_pairs()
+        self.assertEqual(memory.modules.sum(), 0)
+        self.assertEqual(memory.contents.sum(), 1)
+        memory.new_people()
+        self.assertEqual(memory.contents.sum() + memory.history.sum(), 0)
+        self.assertEqual(memory.timing[1], 1)
+
+    def test_frozen_body_and_memory_controls(self):
+        cue = Cue(1, np.ones(2), np.zeros(2))
+        for method in ("process", "frozen", "both_frozen", "no_body", "no_memory"):
+            learner = Learner(method, 42, 2)
+            initial = learner.brain.weights.copy()
+            for health in (85, 60, 35):
+                choice = learner.decide(cue, health)
+                learner.observe(cue, choice, 2, Feedback(2, 1, "请求", 0.15, np.ones(2)))
+            self.assertEqual(np.array_equal(initial, learner.brain.weights),
+                             method in ("frozen", "both_frozen"))
+            self.assertEqual(learner.memory.modules.sum() == 0, method in ("no_memory", "both_frozen"))
+            high, low = (learner.decide(cue, h).probabilities for h in (85, 20))
+            self.assertEqual(np.array_equal(high, low), method in ("frozen", "both_frozen", "no_body"))
+
+    def test_decision_precedes_realization_and_responds_to_text(self):
+        bank = Bank(transfer_cases())
+        draws = np.array([[0.1, 0.7, 0.5, 0.3]])
+        # Identical initial state and draw select protect+weak in both modes.
+        first, second = [autonomous(bank, "process", mode, 0, 9, draws)[0]
+                         for mode in ("additive", "dedicated")]
+        self.assertEqual(first["probabilities"], second["probabilities"])
+        self.assertEqual(first["action"], second["action"])
+        self.assertEqual(first["response"], 0)
+        self.assertEqual(second["response"], 2)
+        self.assertNotEqual(first["after"], second["after"])
+
+    def test_matched_exposures_and_replay(self):
+        with TemporaryDirectory() as folder:
+            output = Path(folder)
+            cases = transfer_cases()
+            write_json(output / "bank.json", {"metadata": {"seed": 4011}, "cases": cases})
+            record(output, streams=1)
+            record(output, replay=True)
+            sim = output / "simulation"
+            with gzip.open(sim / "exposures.jsonl.gz", "rt") as f:
+                runs = {r["branch"]: r["trace"] for r in map(json.loads, f) if not r["flip"]}
+            for row in runs.values():
+                self.assertFalse(any(cases[t["case"]]["test"] for t in row))
+            for person in (0, 1):
+                self.assertCountEqual([e["action"] for e in runs["additive"][person::2]], ACTIONS[1:])
+            for branch in ("repair", "reverse", "mirror", "stranger"):
+                self.assertEqual([t["action"] for t in runs[branch]], [t["action"] for t in runs["stay"]])
+            with (sim / "matched.csv").open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(len(rows), 2 * 6 * 4 * 8)
+            self.assertTrue(all(float(row["regret"]) >= -1e-12 for row in rows))
+            with (sim / "lives.csv").open() as f:
+                lives = list(csv.DictReader(f))
+            self.assertTrue(all(r["turns"] == "91" for r in lives if r["method"] == "silence"))
+            (sim / "matched.csv").write_text("tampered")
+            with self.assertRaisesRegex(ValueError, "File mismatch"):
+                record(output, replay=True)
