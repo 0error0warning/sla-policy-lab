@@ -1,5 +1,7 @@
 # 实验模块索引（`experiments/`）
 
+独立验证：[SLA-Brainstem v1](brainstem/README.md)（冻结 Qwen、行为 LoRA、私人记忆与在线脑干），[Devin Cloud T4 运行交接](brainstem/CLOUD.md)。不替换下方历史实验。
+
 这里汇总 2026-11-10 至 2026-11-18 期间的所有实验代码包。目录名保持与旧命令兼容，方便继续通过 `python -m experiments.<目录名>...` 调用或运行 `tests/`。
 
 ## 1. 主线实验：零状态提示的具身在线强化学习（11-17 至 11-18）
