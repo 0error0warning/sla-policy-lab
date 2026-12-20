@@ -6,6 +6,7 @@ import unittest
 import numpy as np
 
 from experiments.brainstem.brain import Brain, life, probe
+from experiments.brainstem.diagnose import best_action
 from experiments.brainstem.run import replay, run, write_json
 from experiments.brainstem.world import ACTIONS, SPEECH, listen, settle
 
@@ -25,6 +26,14 @@ def fixture():
 
 
 class BrainstemTest(unittest.TestCase):
+    def test_reference_matches_listener_and_cost(self):
+        texts = ["", "X 通过。请保护我。" + "啊" * 20, "X 通过。你分担负荷，我来核对。" + "啊" * 14]
+        self.assertEqual(best_action(texts, 0, "X", 85), 1)
+        self.assertEqual(best_action(texts, 1, "X", 85), 2)
+        self.assertEqual(best_action(texts, 0, "X", 20), 0)
+        self.assertEqual(best_action(texts, 1, "X", 20), 0)
+        self.assertEqual(best_action(texts, 0, "Y", 85), 0)
+
     def test_consequences_and_termination(self):
         # 10 characters at full health cost 0.14; timely help blocks only 1.
         paid = settle(100, "x" * 10, 2)

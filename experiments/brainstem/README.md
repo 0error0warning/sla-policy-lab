@@ -86,3 +86,32 @@ GitHub Actions 仅运行合成单测和随机初始化的微型 Qwen 接口测�
   最后一项只在离线评价中读脚本概率，绝不反馈给策略。检查 `no_body` 的身体距离为零、
   `frozen` 的后两套探针相同；随机网络也能有非零距离。比较镜像与原权重探针，
   而不是看到参数改变或有差异就声称有效。
+
+## 扩展对照实验
+
+在已按 CLOUD.md 完成 smoke 的云端 T4 环境中运行。每个训练种子从冻结的 FP16
+基座重新开始，全部 LoRA 参数为 FP32。每个行为用 24 条新合成示范训练三遍。
+每个种子共训练四个单项和六个专门表达双行为的适配器。additive 叠加两个单项，
+dedicated 使用一个专训适配器。两组共用单项、任务、伙伴、检测器和身体规则。
+专训有额外的双行为监督，不能据此推断未见过的行为组合也能泛化。
+
+```bash
+set -e
+export SLA_DEVIN_CLOUD=1 CUDA_VISIBLE_DEVICES=0 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+py=benchmark-results/brainstem/venv/bin/python
+root=$(mktemp -d benchmark-results/brainstem/compare-XXXXXXXX)
+git rev-parse HEAD > "$root/commit.txt"
+"$py" -m pip freeze > "$root/packages.txt"
+for seed in 1729 2731 3733; do
+  "$py" -m experiments.brainstem.compare "$root/$seed" --seed "$seed"
+  for mode in additive dedicated; do
+    folder="$root/$seed/$mode"
+    "$py" -m experiments.brainstem.diagnose "$folder" > "$folder/diagnostics.json"
+  done
+done
+```
+
+每张表达表有 32 个配对种子（41–72），每个种子运行五组并逐值重放。
+diagnose 另用脚本真实回应概率计算两个知情参照。fixed_85 始终按健康值 85
+选取单步期望剩余健康最高的文本，current_health 按当下健康选择。两者均按实际
+健康结算。它们能访问脑干没有的信息，用于检查可用表达的潜力，未参与训练。

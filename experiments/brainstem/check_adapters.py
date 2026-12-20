@@ -24,12 +24,12 @@ def main():
         num_attention_heads=4, num_key_value_heads=2, eos_token_id=1, pad_token_id=0,
     ))
     # Reproduce the T4 base dtype without requiring FP16 CPU kernels in CI.
+    ids = torch.tensor([[2, 2, 2]])
+    initial = base.half().float().eval()(ids).logits.detach()
     model = attach(base.half())
     for name, param in model.named_parameters():
         assert param.dtype == (torch.float32 if "lora_" in name else torch.float16), name
     model.float()
-    ids = torch.tensor([[2, 2, 2]])
-    initial = base.eval()(ids).logits.detach()
     losses = train(model, tokenizer, 1)
     assert len(losses) == 4
     assert all(torch.isfinite(torch.tensor(values)).all() for values in losses.values())
