@@ -4,6 +4,7 @@ import random
 
 import numpy as np
 from peft import LoraConfig, get_peft_model
+from peft.tuners.lora import LoraLayer
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -30,6 +31,11 @@ def attach(base):
     model = get_peft_model(base, config, adapter_name=BEHAVIORS[0])
     for name in BEHAVIORS[1:]:
         model.add_adapter(name, config)
+    # PEFT upcasts the first adapter only. FP16 AdamW loses epsilon on later adapters.
+    for layer in model.modules():
+        if isinstance(layer, LoraLayer):
+            layer.lora_A.float()
+            layer.lora_B.float()
     return model
 
 
