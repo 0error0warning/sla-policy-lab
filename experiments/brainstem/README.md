@@ -4,6 +4,8 @@
 目标是逐段检查「生成表达 → 伙伴实际回应 → 不可逆代价 → 下一次选择」。
 不是原论文复现、不是人体实验，也没有预设正结果。
 
+后续的八次独立训练、同经历换版对照与逐轮现场生成见 [v3 复核入口](transfer/README.md)。
+
 ## 怎么跑
 
 在 Devin Cloud 新会话选择仓库 `0error0warning/sla-policy-lab`、Ubuntu、
