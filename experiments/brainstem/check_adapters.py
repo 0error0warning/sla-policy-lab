@@ -1,12 +1,15 @@
 """Offline GitHub CI check with a random tiny Qwen, no pretrained assets."""
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 import torch
 from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
 from transformers import PreTrainedTokenizerFast, Qwen2Config, Qwen2ForCausalLM
 
 from .language import attach, build_bank, train
-from .world import ACTIONS
+from .world import ACTIONS, BEHAVIORS
 
 
 def main():
@@ -26,6 +29,10 @@ def main():
     losses = train(model, tokenizer, 1)
     assert len(losses) == 4
     assert all(torch.isfinite(torch.tensor(values)).all() for values in losses.values())
+    with TemporaryDirectory() as folder:
+        model.save_pretrained(folder)
+        for name in BEHAVIORS:
+            assert (Path(folder) / name / "adapter_model.safetensors").stat().st_size > 0
     bank = build_bank(model, tokenizer)
     assert len(bank["cases"][0]["A17"]["texts"]) == len(ACTIONS)
     assert not any(p.requires_grad for p in model.parameters())

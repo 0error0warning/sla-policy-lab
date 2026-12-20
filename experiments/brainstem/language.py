@@ -78,7 +78,7 @@ def render(model, tokenizer, questions, action):
     # PEFT's LoRA tuner adds deltas in parallel; [] is the unadapted base.
     model.base_model.set_adapter([] if action == "natural" else action.split("+"))
     model.requires_grad_(False)
-    inputs = tokenizer([prompt(tokenizer, q) for q in questions], padding=True,
+    inputs = tokenizer([prompt(tokenizer, q) for q in questions], padding=True, return_token_type_ids=False,
                        add_special_tokens=False, return_tensors="pt").to(model.device)
     ids = model.generate(**inputs, do_sample=False, max_new_tokens=56,
                          pad_token_id=tokenizer.pad_token_id, top_p=None, top_k=None, temperature=None)
@@ -92,7 +92,8 @@ def encode(model, tokenizer, texts):
     base = model.get_base_model().model
     features = []
     for start in range(0, len(texts), 8):
-        tokens = tokenizer(texts[start:start + 8], padding=True, return_tensors="pt").to(model.device)
+        tokens = tokenizer(texts[start:start + 8], padding=True, return_token_type_ids=False,
+                           return_tensors="pt").to(model.device)
         out = base(**tokens, use_cache=False)
         features.append(out.last_hidden_state[:, -1].float().cpu().numpy())
     h = np.concatenate(features)
