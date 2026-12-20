@@ -16,6 +16,7 @@ from experiments.brainstem.transfer.batch_live import contrast
 from experiments.brainstem.transfer.design import N, PAIRS, event_code, questions
 from experiments.brainstem.transfer.diagnostics import compute
 from experiments.brainstem.transfer.factual import score, tasks
+from experiments.brainstem.transfer.fallback import FallbackMemory, compare
 from experiments.brainstem.transfer.live import play
 from experiments.brainstem.transfer.paired import interval
 from experiments.brainstem.transfer.perception import route
@@ -129,6 +130,44 @@ class BrainstemTest(unittest.TestCase):
 
 
 class TransferTest(unittest.TestCase):
+    def test_fallback_requires_both_missing_partner_evidence_and_untried_module(self):
+        memory = Memory(2)
+        target, other = (ACTIONS.index(pair) for pair in PAIRS[:2])
+        observed = Feedback(2, event_code(PAIRS[0]), "first", 0.5, np.zeros(2))
+        memory.record(0, 1, observed)
+        memory.replace_pairs()
+        changed = FallbackMemory.after_reset(memory)
+        for person in (0, 1):
+            np.testing.assert_array_equal(changed.predict(person, "timing")[0],
+                                          memory.predict(person, "timing")[0])
+            original = memory.predict(person, "process")[0]
+            neutral = changed.predict(person, "process")[0]
+            np.testing.assert_array_equal(original[:target], neutral[:target])
+            self.assertAlmostEqual(neutral[target], original[target] if person == 0 else 0.5)
+            self.assertNotEqual(original[other], 0.5)
+            self.assertEqual(neutral[other], 0.5)
+        changed.record(1, other, observed)
+        self.assertEqual(memory.expression[other].sum(), 1)
+        self.assertNotEqual(changed.predict(0, "process")[0][other], 0.5)
+
+    def test_fallback_pairs_are_checked_against_batch_fits_and_replay(self):
+        cases = transfer_cases()
+        for case in cases:
+            case["readings"][N - len(PAIRS):N] = [0] * len(PAIRS)
+        bank = Bank(cases)
+        first = compare(bank, cases, 4011, 0, 0)
+        self.assertEqual(first, compare(bank, cases, 4011, 0, 0))
+        trace, metrics = first
+        self.assertLess(metrics["max_error"], 1e-10)
+        self.assertEqual(len(trace["prefix"]), 22)
+        self.assertEqual(set(trace["paths"]), {"direct", "process", "fallback"})
+        for method, path in trace["paths"].items():
+            self.assertEqual(path[0]["before"], metrics["health"])
+            self.assertEqual(metrics[method + "_post_total_turns"], len(path) + 22)
+            self.assertEqual(metrics[method + "_post_death"], int(path[-1]["after"] == 0))
+        self.assertAlmostEqual(metrics["direct_minus_fallback"],
+                               metrics["direct_regret"] - metrics["fallback_regret"])
+
     def test_reset_interaction_recovers_four_losses_from_one_exposure(self):
         cases = transfer_cases()
         bank = Bank(cases)
