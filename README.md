@@ -1,6 +1,6 @@
 # sla-policy-lab：当不可逆身体代价进入大语言模型权重
 
-**2026-12-20 · [SLA-LLM v3 图文汇报：表达模块换版后，哪些记忆值得保留？](REPORT.md)**　[完整报告（PDF）](docs/brainstem/SLA-T4-v3.pdf) · [实验代码](experiments/brainstem/transfer/)。下文保留早期分伙伴 LoRA 路线，v3 改用行为 LoRA 和独立决策器。
+**2026-12-20 · [SLA-LLM v3 研究报告：解耦架构验证与表达换版后的记忆迁移](REPORT.md)**　[完整报告（PDF）](docs/brainstem/SLA-T4-v3.pdf) · [实验代码](experiments/brainstem/transfer/)。下文保留早期分伙伴 LoRA 路线，v3 改用行为 LoRA 和独立决策器。
 
 这个仓库记录了 **Synthetic Linguistic Agency（SLA，合成语言主体性）** 研究中关于语言模型机制的完整探索过程。
 
